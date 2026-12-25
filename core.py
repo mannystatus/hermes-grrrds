@@ -112,7 +112,7 @@ def summary(items: list) -> str:
     for i in items:
         if i.verdict != "clear":
             points = "; ".join(f.title for f in i.findings if f.level != "info")
-            lines.append(f"{report.WORDS[i.verdict]}: {plain(i.name)} [{report.KINDS[i.kind]}, id {i.id}] {points}")
+            lines.append(f"{report.WORDS[i.verdict]}: {plain(i.name)} [{report.KINDS[i.kind]}, id {i.id}{", you approved it" if i.status == "trusted" else ""}] {points}")
     return "\n".join(lines)
 
 
