@@ -1,0 +1,38 @@
+Grrrds
+Copyright 2026 dotco.dev
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+The Grrrds and dotco.dev names and logos aren't covered by that license, except to say where the software came from.
+
+This software includes work by others:
+
+Fonts: Archivo (Omnibus-Type) and IBM Plex Sans (IBM), under the SIL Open Font License 1.1. https://openfontlicense.org
+
+Removed-extension names in removed.json come from two lists:
+
+1. Open VSX, github.com/EclipseFdn/publish-extensions, under the Eclipse Public License 2.0. https://www.eclipse.org/legal/epl-2.0/
+   The original list is available at that address.
+2. Microsoft, github.com/microsoft/vsmarketplace, under this license:
+
+    MIT License
+
+    Copyright (c) Microsoft Corporation.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE
+

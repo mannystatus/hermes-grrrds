@@ -1,0 +1,95 @@
+{
+ "checked": "2026-12-24",
+ "hermes": [
+  [
+   "CVE-2026-144411",
+   "high",
+   ">=0.20.1 <0.21.1",
+   "Allowed chat users could run shell commands"
+  ],
+  [
+   "CVE-2026-10221",
+   "unrated",
+   "<=0.12.0",
+   "Injection while shortening long chats"
+  ],
+  [
+   "CVE-2026-10222",
+   "unrated",
+   "<0.18.0",
+   "Injection through saved settings"
+  ],
+  [
+   "CVE-2026-10223",
+   "unrated",
+   "<0.15.0",
+   "Injection through saved memories"
+  ],
+  [
+   "CVE-2026-10224",
+   "unrated",
+   "<=0.12.0",
+   "Feishu webhook can be overloaded"
+  ],
+  [
+   "CVE-2026-14625",
+   "unrated",
+   "<=0.15.2",
+   "Command safety check can be bypassed"
+  ],
+  [
+   "CVE-2026-14783",
+   "unrated",
+   "<0.17.0",
+   "Skill names can reach files outside the skill folder"
+  ],
+  [
+   "CVE-2026-156373",
+   "unrated",
+   "<=1.0.8",
+   "Weakness in the dangerous-command check"
+  ],
+  [
+   "CVE-2026-156522",
+   "unrated",
+   "<0.23.2",
+   "Dashboard can write files it shouldn't"
+  ],
+  [
+   "CVE-2026-53869",
+   "unrated",
+   "<0.16.0",
+   "A web page can reach the local dashboard"
+  ],
+  [
+   "CVE-2026-53870",
+   "unrated",
+   "<0.16.0",
+   "Chat history readable by other users of the computer"
+  ],
+  [
+   "CVE-2026-9353",
+   "unrated",
+   "<0.15.0",
+   "Skill scanner can be bypassed"
+  ],
+  [
+   "CVE-2026-9366",
+   "unrated",
+   "<0.15.0",
+   "Injection through context files"
+  ],
+  [
+   "CVE-2026-9368",
+   "unrated",
+   "<0.11.0",
+   "Code-running tool leaks its environment"
+  ],
+  [
+   "CVE-2026-9369",
+   "unrated",
+   "<0.15.0",
+   "Dashboard loads project plugins it shouldn't"
+  ]
+ ]
+}

@@ -1,0 +1,10 @@
+name: grrrds
+version: "0.7.0"
+description: "Checks installed Hermes skills, plugins and connectors for warning signs, scans new and changed ones by itself, asks before an unapproved one is used, and stops risky actions before they run. Local only: no network calls, no telemetry."
+author: "dotco.dev"
+license: "Apache-2.0"
+homepage: "https://grrrds.com"
+requires_hermes: ">=1.1.0"
+provides_hooks:
+  - pre_llm_call
+  - pre_tool_call

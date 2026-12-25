@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en" data-look="neon">
+<head>
+<meta charset="utf-8">
+<!--LOCK-->
+<title>Grrrds dashboard</title>
+<link rel="icon" type="image/svg+xml" href="FAVICON">
+<meta name="claude:search" content="A security dashboard for AI agents. It shows which skills, plugins and connectors need attention, an hour-by-hour wall of checked, questioned and stopped actions, the reasons behind them, and whether protection is running on each device. Dark violet and lime neon look, with a calm light alternative.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONTS*/
+:root{--violet:#5b3df5;--lime:#defb3e;--cream:#efe7da;--ink:#191307}
+:root[data-look=neon]{color-scheme:dark;--bg:#0c0916;--card:#161125;--raise:#211a36;--line:#2e2548;--text:#efe7da;--mute:#aaa1bd;--act:#7c63ff;--ask:#ffb02e;--stop:#ff4b5c;--ok:#defb3e;--good:#3fd07f;--ramp:#1d1632;--link:#b3a4ff;--cut:16px;--r:0px}
+:root[data-look=calm]{color-scheme:light;--bg:#f2f2f2;--card:#fafafa;--raise:#e8e8ec;--line:#d8d8d8;--text:#171719;--mute:#5d5d67;--act:#5b3df5;--ask:#c98a00;--stop:#b81d3e;--ok:#defb3e;--good:#17864a;--ramp:#e6e4f3;--link:#4a2ee0;--cut:0px;--r:10px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "SW Plex","IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big,.name-lg{font-family:"SW Archivo","Archivo Narrow","Arial Narrow",system-ui,sans-serif;font-stretch:75%}
+h1{font-size:clamp(34px,4.6vw,56px);line-height:1.02;font-weight:300;margin:0 0 12px;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:23px;font-weight:500;line-height:1.15;margin:0}
+p{margin:0}button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.mute{color:var(--mute);font-size:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100vh}
+nav{position:sticky;top:0;height:100vh;padding:22px 14px;display:flex;flex-direction:column;gap:3px;border-right:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;margin:0 4px 24px;color:#ffc800;--fang:#fff}.brand svg{display:block;flex:none}.brand .dog{width:46px}.brand .wordmark{width:106px}
+:root[data-look=calm] .brand{color:#07090d;--fang:#ffc800}
+nav a{color:var(--mute);text-decoration:none;padding:10px 12px;display:flex;justify-content:space-between;border-radius:var(--r)}
+nav a:hover{background:var(--card);color:var(--text)}nav a span{color:var(--text);font-weight:600}
+.looks{margin-top:auto;padding:0 6px}.looks p{margin-bottom:6px}
+.seg{display:flex;background:var(--raise);padding:3px;border-radius:var(--r)}
+.seg button{flex:1;border:0;background:none;padding:9px 12px;cursor:pointer;color:var(--mute);border-radius:calc(var(--r)*.7);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--violet);color:#fff;font-weight:600}
+main{padding:18px clamp(16px,2.4vw,32px) 56px;display:grid;gap:14px;align-content:start}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.bar label{flex:1 1 220px}
+input,select{width:100%;height:44px;background:var(--card);border:1px solid var(--line);padding:0 14px;border-radius:var(--r)}
+input::placeholder{color:var(--mute)}.bar select{flex:0 1 200px;width:auto}
+.card{background:var(--card);padding:20px 22px;border-radius:var(--r);clip-path:polygon(0 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%)}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:14px}
+.hero{display:grid;grid-template-columns:minmax(230px,4fr) minmax(0,8fr);background:var(--card);border-radius:var(--r);overflow:hidden;clip-path:polygon(0 0,calc(100% - var(--cut)*1.6) 0,100% calc(var(--cut)*1.6),100% 100%,0 100%)}
+.say{background:var(--violet);color:var(--cream);padding:30px 26px;display:flex;flex-direction:column;align-items:flex-start}
+.say p{max-width:34ch}.say button{margin-top:auto;border:0;background:var(--lime);color:var(--ink);font-weight:600;padding:13px 20px;cursor:pointer;border-radius:var(--r)}
+.say button:hover{background:#eaff6b}.say div{height:26px}.say :focus-visible{outline-color:var(--cream)}
+.wall{padding:20px 22px 16px}.wall svg,.chart svg{display:block;width:100%}
+svg text{fill:var(--mute);font-size:12px;font-family:"SW Plex",system-ui,sans-serif}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px;color:var(--mute)}.key span{display:inline-flex;align-items:center;gap:7px}
+.key i{width:12px;height:12px;display:inline-block}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.big{font-size:44px;line-height:1.05;font-weight:400;margin:4px 0 2px}
+.ring{display:flex;justify-content:space-between;align-items:center;gap:10px}.ring svg{width:76px;flex:none}
+.two{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:14px}
+.why{display:grid;gap:11px}.why div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;font-size:15px}
+.why i{grid-column:1/-1;height:8px;background:var(--act);border-radius:0 4px 4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{border:1px solid var(--line);background:none;padding:8px 14px;cursor:pointer;border-radius:var(--r);min-height:40px}
+.chips button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.row{border-top:1px solid var(--line)}.row>button{width:100%;text-align:left;background:none;border:0;padding:13px 0;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) 104px minmax(72px,auto);gap:4px 14px;align-items:center}
+.row>button:hover .n{color:var(--link)}.n{font-weight:600;overflow-wrap:anywhere}
+.tag{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.tag::before{content:"";width:10px;height:10px;flex:none;background:var(--c)}
+.danger,.stopped{--c:var(--stop)}.review,.asked{--c:var(--ask)}.clear{--c:var(--ok)}
+.danger::before,.stopped::before{transform:rotate(45deg)}.review::before,.asked::before{clip-path:polygon(50% 0,100% 100%,0 100%)}.clear::before{border-radius:50%;box-shadow:0 0 0 1px color-mix(in srgb,var(--text) 40%,transparent)}
+.more{padding:2px 0 18px;display:grid;gap:12px;max-width:76ch}.more ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+code{display:block;background:var(--raise);padding:9px 12px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;margin-top:6px;border-radius:var(--r)}
+.copy{display:flex;gap:8px;align-items:stretch}.copy code{flex:1;margin:0}.copy button{border:1px solid var(--line);background:none;padding:0 16px;min-height:44px;cursor:pointer;border-radius:var(--r)}
+.ev{display:grid;gap:14px}.ev div{display:grid;gap:1px}.ev p{font-size:15px}
+.ev .fix{grid-template-columns:128px minmax(0,1fr) 220px;gap:4px 14px;border-top:1px solid var(--line);padding-top:12px}.ev .fix p{color:var(--mute)}.ev .fix{align-items:start}.ev .fix p+p{overflow-wrap:anywhere}
+.red{--c:var(--stop)}.orange{--c:var(--ask)}.green{--c:var(--good)}.gray{--c:var(--mute)}
+.red.tag::before{transform:rotate(45deg)}.orange.tag::before{clip-path:polygon(50% 0,100% 100%,0 100%)}.green.tag::before{border-radius:50%}
+.fresh{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:20px 32px}.scores{display:grid;gap:18px;align-content:start}
+.scores>div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:16px;align-items:center}.scores .big{margin:0}.scores svg{display:block;width:92px}
+.scores text{font:400 27px "SW Archivo","Archivo Narrow",system-ui,sans-serif;font-stretch:75%;fill:var(--text)}
+.devs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 26px}.devs>div{border-top:3px solid var(--c);padding-top:12px}
+.name-lg{font-size:20px;font-weight:500;overflow-wrap:anywhere}.on{--c:var(--act)}.quiet{--c:var(--stop)}
+.empty{padding:22px 0;color:var(--mute)}.fresh .empty{padding:0;color:var(--text)}.list-end{width:100%;margin-top:12px;border:1px solid var(--line);background:none;min-height:44px;cursor:pointer;border-radius:var(--r)}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--text);color:var(--bg);padding:8px 12px;font-size:14px;line-height:1.4;max-width:230px;border-radius:var(--r)}#tip[hidden]{display:none}
+details summary{cursor:pointer;color:var(--link);font-size:14px;padding:8px 0}.scroll{overflow:auto;max-height:280px}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:6px 10px;border-top:1px solid var(--line)}td:first-child,th:first-child{text-align:left;padding-left:0}
+@media(max-width:1040px){.shell{display:block}nav{position:static;height:auto;flex-direction:row;align-items:center;padding:14px 16px;gap:10px;border:0;border-bottom:1px solid var(--line)}nav a{display:none}.brand{margin:0}.looks{margin:0 0 0 auto}.looks p{display:none}}
+@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr)}.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.say div{height:22px}.row>button{grid-template-columns:minmax(0,1fr) auto}.row>button>:nth-child(2),.row>button>:nth-child(4){font-size:14px}}
+@media(max-width:860px){.fresh{grid-template-columns:minmax(0,1fr)}.scores{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.ev .fix{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.brand .wordmark{display:none}.nums .card{padding:16px}.big{font-size:36px}.ring svg{display:none}.bar .seg{flex:1 1 100%}.bar select{flex:1 1 100%}}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav aria-label="Sections"><div class="brand">LOGO</div>
+<a href="#overview">Overview</a><a href="#items">Items <span id="navn"></span></a><a href="#activity">Activity</a><a href="#setup">Setup <span id="navs"></span></a><a href="#updates">Updates <span id="navu"></span></a><a href="#devices">Devices</a>
+<div class="looks"><p class="mute">Look</p><div class="seg" id="look"><button type="button" data-v="neon">Neon</button><button type="button" data-v="calm">Calm</button></div></div></nav>
+<main>
+<div class="bar"><label><input id="find" type="search" placeholder="Search skills, connectors, extensions" aria-label="Search items"></label>
+<select id="dev" aria-label="Device"></select>
+<div class="seg" id="range" role="group" aria-label="Period"><button type="button" data-v="7">7 days</button><button type="button" data-v="30">30 days</button><button type="button" data-v="90">90 days</button></div></div>
+<p class="mute" id="sample" hidden>Sample data, to show how the dashboard looks. No real devices.</p>
+<section class="hero" id="overview"><div class="say"><h1 id="h"></h1><p id="sub"></p><div></div><button type="button" id="go">Review them</button></div>
+<div class="wall"><div class="head"><h2>Every action, hour by hour</h2></div><svg id="wall" role="img"></svg>
+<div class="key"><span><i id="k0"></i>Few</span><span><i id="k1"></i>Many checked</span><span class="tag asked">Asked you</span><span class="tag stopped">Stopped</span></div></div></section>
+<section class="nums" id="nums"></section>
+<section class="two"><div class="card chart"><div class="head"><h2>When it stepped in</h2><div class="key" style="margin:0"><span class="tag asked">Asked you</span><span class="tag stopped">Stopped</span></div></div><svg id="days" role="img"></svg><details><summary>Show as a table</summary><div class="scroll"><table><thead><tr><th>Day</th><th>Checked</th><th>Asked</th><th>Stopped</th></tr></thead><tbody id="tb"></tbody></table></div></details></div>
+<div class="card"><div class="head"><h2>Why it stepped in</h2></div><div class="why" id="why"></div></div></section>
+<section class="two"><div class="card" id="items"><div class="head"><h2>Everything it checks</h2><div class="chips" id="flt"></div></div><div id="rows"></div></div>
+<div class="card" id="activity"><div class="head"><h2>Latest warnings</h2></div><div class="ev" id="ev"></div></div></section>
+<section class="card" id="setup"><div class="head"><h2>Setup check</h2><p class="mute">Known vulnerabilities and risky settings in each self-hosted agent.</p></div><div class="ev" id="su"></div></section>
+<section class="card" id="updates"><div class="head"><h2>Update score</h2><p class="mute">How up to date each computer and its AI tools are. 100 is best.</p></div><div class="fresh"><div class="scores" id="us"></div><div><div class="ev" id="ul"></div><p class="mute" id="uo" style="margin-top:14px"></p></div></div></section>
+<section class="card" id="devices"><div class="head"><h2>Devices</h2><p class="mute">A device that goes quiet may have lost its protection.</p></div><div class="devs" id="devs"></div></section>
+<p class="mute">“No known problems” isn’t a promise of safety. Approving always happens in your own terminal, never on this page.</p>
+</main></div><div id="tip" hidden></div>
+<script>
+{
+const D="DATA";
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg',root=document.documentElement;
+// Every value is set as text, never as markup.
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a==='class'?e.className=v:a in e?e[a]=v:e.setAttribute(a,v);e.append(...k.filter(x=>x!=null));return e};
+const sv=(t,p,txt)=>{const e=document.createElementNS(NS,t);for(const a in p)e.setAttribute(a,p[a]);if(txt!=null)e.textContent=txt;return e};
+const n0=x=>x.toLocaleString('en-US'),pl=(n,w)=>n0(n)+' '+w+(n===1?'':'s');
+const WORD={danger:'Stop',review:'Check',clear:'No known problems'},STAT={trusted:'Approved',changed:'Changed',new:'Not approved'},KIND={skill:'Skill',plugin:'Plugin',connector:'Connector',hook:'Automatic command',extension:'Extension'};
+const S={range:30,dev:'all',flt:'need',find:'',open:null,all:false};
+try{const l=localStorage.getItem('grrrds-look');if(l==='calm'||l==='neon')root.dataset.look=l}catch{}
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const nice=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric'})};
+const hr=h=>(h%12||12)+(h<12?' am':' pm');
+const dayList=(n,skip=0)=>[...Array(n)].map((_,i)=>{const d=new Date(D.now*1000);d.setDate(d.getDate()-(n-1-i)-skip);return iso(d)});
+const devs=()=>D.devices.filter((d,i)=>S.dev==='all'||+S.dev===i);
+const need=i=>i.status!=='trusted'&&i.verdict!=='clear';
+const quiet=d=>D.now-d.seen>86400;
+const ago=t=>{const s=D.now-t;return!t?'never':s<3600?Math.max(1,Math.round(s/60))+' min ago':s<86400?Math.round(s/3600)+' h ago':pl(Math.round(s/86400),'day')+' ago'};
+const sum=days=>{const m={},want=new Set(days);for(const d of days)m[d]={h:[...Array(24)].map(()=>[0,0,0]),t:[0,0,0],r:{}};
+ for(const v of devs())for(const x of v.days)if(want.has(x.d)){const o=m[x.d];for(const h in x.h)x.h[h].forEach((c,k)=>{o.h[h][k]+=c;o.t[k]+=c});for(const r in x.r)o.r[r]=(o.r[r]||0)+x.r[r]}return m};
+const tip=$('tip');const show=(e,t)=>{tip.textContent=t;tip.hidden=false;const w=tip.offsetWidth;tip.style.left=Math.min(innerWidth-w-8,Math.max(8,e.clientX-w/2))+'px';tip.style.top=(e.clientY-tip.offsetHeight-14<4?e.clientY+18:e.clientY-tip.offsetHeight-14)+'px'};
+const hide=()=>{tip.hidden=true};
+const words=t=>n0(t[0]+t[1]+t[2])+' checked, '+n0(t[1])+' asked, '+n0(t[2])+' stopped';
+let days,M;
+const wall=()=>{const g=$('wall'),W=g.clientWidth;if(!W)return;const L=44,H=248,B=22,cw=(W-L)/days.length,ch=(H-B)/24;g.setAttribute('viewBox',`0 0 ${W} ${H}`);g.setAttribute('height',H);
+ const max=Math.max(1,...days.flatMap(d=>M[d].h.map(h=>h[0])));const f=document.createDocumentFragment();
+ for(const h of[0,6,12,18])f.append(sv('text',{x:0,y:h*ch+10},hr(h)));
+ const mix=k=>`color-mix(in oklab, var(--act) ${Math.round(k*100)}%, var(--ramp))`;
+ days.forEach((d,x)=>M[d].h.forEach((c,y)=>{const hit=c[2]?'var(--stop)':c[1]?'var(--ask)':c[0]?mix(.14+.86*Math.sqrt(c[0]/max)):'var(--ramp)';f.append(sv('rect',{x:L+x*cw,y:y*ch,width:Math.max(1,cw-(cw>6?1.5:.4)),height:ch-1.5,style:'fill:'+hit}))}));
+ const step=Math.ceil(days.length/(W/84));days.forEach((d,i)=>{if((days.length-1-i)%step===0&&i*cw>14)f.append(sv('text',{x:Math.min(W-2,L+(i+.5)*cw),y:H-3,'text-anchor':i===days.length-1?'end':'middle'},nice(d)))});
+ g.replaceChildren(f);const t=days.reduce((a,d)=>a.map((v,k)=>v+M[d].t[k]),[0,0,0]);g.setAttribute('aria-label','Actions by day and hour. '+words(t)+'.');
+ g.onpointermove=e=>{const b=g.getBoundingClientRect(),x=Math.floor((e.clientX-b.left-L)/cw),y=Math.floor((e.clientY-b.top)/ch);days[x]&&y>=0&&y<24?show(e,nice(days[x])+', '+hr(y)+': '+words(M[days[x]].h[y])):hide()};g.onpointerleave=hide;
+ $('k0').style.background=mix(.14);$('k1').style.background='var(--act)'};
+const cols=()=>{const g=$('days'),W=g.clientWidth;if(!W)return;const H=210,L=30,B=24,T=8,max=Math.max(4,...days.map(d=>M[d].t[1]+M[d].t[2])),st=[1,2,5,10,20,50,100,200,500].find(s=>max/s<=4)||1000,top=Math.ceil(max/st)*st,y=v=>T+(H-B-T)*(1-v/top),cw=(W-L)/days.length,bw=Math.min(20,Math.max(2,cw-2));
+ g.setAttribute('viewBox',`0 0 ${W} ${H}`);g.setAttribute('height',H);const f=document.createDocumentFragment();
+ for(let v=0;v<=top;v+=st){f.append(sv('line',{x1:L,x2:W,y1:y(v),y2:y(v),style:'stroke:var(--line)'}),sv('text',{x:L-8,y:y(v)+4,'text-anchor':'end'},v))}
+ days.forEach((d,i)=>{const[,a,s]=M[d].t,x=L+i*cw+(cw-bw)/2;if(s)f.append(sv('rect',{x,y:y(s),width:bw,height:Math.max(2,y(0)-y(s)),style:'fill:var(--stop)'}));if(a)f.append(sv('rect',{x,y:y(s+a),width:bw,height:Math.max(2,y(s)-y(s+a)-(s?2:0)),style:'fill:var(--ask)'}))});
+ const step=Math.ceil(days.length/(W/84));days.forEach((d,i)=>{if((days.length-1-i)%step===0&&(L+(i+.5)*cw>L+20))f.append(sv('text',{x:i===days.length-1?W-2:L+(i+.5)*cw,y:H-4,'text-anchor':i===days.length-1?'end':'middle'},nice(d)))});
+ g.replaceChildren(f);g.setAttribute('aria-label','Warnings per day. The table below has every value.');
+ g.onpointermove=e=>{const i=Math.floor((e.clientX-g.getBoundingClientRect().left-L)/cw);days[i]?show(e,nice(days[i])+': '+M[days[i]].t[1]+' asked, '+M[days[i]].t[2]+' stopped'):hide()};g.onpointerleave=hide};
+const items=()=>devs().flatMap(d=>d.items.map(i=>({...i,dev:d.name,on:d.app,k:D.devices.indexOf(d)+i.id}))).sort((a,b)=>need(b)-need(a)||'danger review clear'.indexOf(a.verdict)-'danger review clear'.indexOf(b.verdict)||a.name.localeCompare(b.name));
+const FL={need:['Needs you',need],all:['All',()=>true],skill:['Skills',i=>i.kind==='skill'],plugin:['Plugins',i=>i.kind==='plugin'],connector:['Connectors',i=>i.kind==='connector'],extension:['Extensions',i=>i.kind==='extension']};
+// An extension picks its own name, so only a plain one goes into a command.
+const TOOL={'VS Code':'code','VS Code remote':'code','VS Code Insiders':'code-insiders',VSCodium:'codium',Cursor:'cursor','Cursor remote':'cursor',Windsurf:'windsurf',Antigravity:'antigravity',Kiro:'kiro',Trae:'trae',Positron:'positron','code-server':'code-server'};
+const kind=i=>i.kind==='extension'&&TOOL[i.app]?i.app+' extension':KIND[i.kind];
+const copy=cmd=>{const b=el('button',{type:'button',async onclick(){try{await navigator.clipboard.writeText(cmd);b.textContent='Copied'}catch{b.textContent='Select it'}}},'Copy');return el('div',{class:'copy'},el('code',{},cmd),b)};
+const rows=()=>{const all=items(),q=S.find.toLowerCase(),hit=all.filter(i=>(q?true:FL[S.flt][1](i))&&(!q||(i.name+' '+i.dev+' '+kind(i)).toLowerCase().includes(q)));
+ $('flt').replaceChildren(...Object.entries(FL).map(([k,[w,f]])=>el('button',{type:'button','aria-pressed':String(!q&&S.flt===k),onclick(){S.flt=k;S.find='';$('find').value='';S.all=false;rows()}},w+' '+n0(all.filter(f).length))));
+ const cut=S.all?hit:hit.slice(0,8);
+ $('rows').replaceChildren(...cut.map(i=>{const o=S.open===i.k,r=el('div',{class:'row'},el('button',{type:'button','aria-expanded':String(o),onclick(){S.open=o?null:i.k;rows();$('rows').querySelectorAll('.row>button')[cut.indexOf(i)]?.focus()}},el('span',{class:'n'},i.name),el('span',{class:'mute'},kind(i)+', '+i.dev),el('span',{class:'mute'},STAT[i.status]),el('span',{class:'tag '+i.verdict},WORD[i.verdict])));
+  if(o){const cmd=(i.on==='Hermes'&&i.kind!=='extension'?'hermes ':'')+'grrrds trust '+i.id+(i.verdict==='danger'?' --force':''),out=i.kind==='extension'&&i.verdict!=='clear'&&TOOL[i.app]&&/^[A-Za-z0-9][\w-]*\.[A-Za-z0-9][\w.-]*$/.test(i.name)?TOOL[i.app]+' --uninstall-extension '+i.name:'';
+   r.append(el('div',{class:'more'},i.findings.length?el('ul',{},...i.findings.map(f=>el('li',{},el('b',{},f.title),el('p',{},f.why),f.where||f.evidence?el('code',{},[f.where,f.evidence].filter(Boolean).join('  ')):null))):el('p',{class:'mute'},'Nothing matched a known warning sign.'),
+   out?el('div',{},el('p',{class:'mute',style:'margin-bottom:6px'},'To uninstall it, run on '+i.dev+':'),copy(out)):null,
+   i.status==='trusted'?null:el('div',{},el('p',{class:'mute',style:'margin-bottom:6px'},i.verdict==='danger'?'Remove it unless you know exactly why it does this. If you’re sure, run on '+i.dev+':':'If you recognize it, approve it on '+i.dev+':'),copy(cmd))))}return r}),
+  ...(hit.length?[]:[el('p',{class:'empty'},q?'Nothing matches “'+S.find+'”.':'Nothing here needs you.')]),
+  ...(hit.length>cut.length?[el('button',{type:'button',class:'list-end',onclick(){S.all=true;rows()}},'Show all '+n0(hit.length))]:[]))};
+const draw=()=>{days=dayList(S.range);M=sum(days);const prev=sum(dayList(S.range,S.range)),tot=m=>Object.values(m).reduce((a,d)=>a.map((v,k)=>v+d.t[k]),[0,0,0]),t=tot(M),p=tot(prev),all=items(),nd=all.filter(need),vs=devs(),on=vs.filter(d=>!quiet(d)).length,ap=all.filter(i=>i.status==='trusted').length;
+ $('h').textContent=nd.length?(nd.length===1?'1 item needs you':n0(nd.length)+' items need you'):'Nothing needs you';
+ const st=nd.filter(i=>i.verdict==='danger').length;
+ $('sub').textContent=(st?st+' marked Stop. ':'')+(vs.length===1?(on?'Protection is running.':vs[0].seen?'This device has gone quiet.':'Live protection hasn’t run here yet.'):'Protection is running on '+on+' of '+vs.length+' devices.');
+ $('go').hidden=!nd.length;$('navn').textContent=nd.length||'';
+ const seen=p[0]+p[1]+p[2]>0,ch=(a,b)=>{if(!seen)return'No earlier period to compare';if(b<20)return(b?n0(b):'None')+' in the '+S.range+' days before';const d=Math.round((a-b)/b*100);return d===0?'Same as the '+S.range+' days before':Math.abs(d)+'% '+(d>0?'more':'fewer')+' than the '+S.range+' days before'};
+ const c=(w,v,m)=>el('div',{class:'card'},el('p',{},w),el('p',{class:'big'},v),el('p',{class:'mute'},m));
+ const pc=all.length?ap/all.length:0,R=30,C=2*Math.PI*R,g=sv('svg',{viewBox:'0 0 76 76','aria-hidden':'true'});g.append(sv('circle',{cx:38,cy:38,r:R,fill:'none','stroke-width':11,style:'stroke:var(--raise)'}),sv('circle',{cx:38,cy:38,r:R,fill:'none','stroke-width':11,'stroke-dasharray':`${pc*C} ${C}`,transform:'rotate(-90 38 38)',style:'stroke:var(--act)'}));
+ $('nums').replaceChildren(c('Actions checked',n0(t[0]+t[1]+t[2]),ch(t[0]+t[1]+t[2],p[0]+p[1]+p[2])),c('Asked you first',n0(t[1]),ch(t[1],p[1])),c('Stopped',n0(t[2]),ch(t[2],p[2])),el('div',{class:'card ring'},el('div',{},el('p',{},'Approved'),el('p',{class:'big'},Math.round(pc*100)+'%'),el('p',{class:'mute'},n0(ap)+' of '+pl(all.length,'item'))),g));
+ $('tb').replaceChildren(...[...days].reverse().map(d=>{const x=M[d].t;return el('tr',{},el('td',{},nice(d)),el('td',{},n0(x[0]+x[1]+x[2])),el('td',{},n0(x[1])),el('td',{},n0(x[2])))}));
+ const why={};for(const d of days)for(const r in M[d].r)why[r]=(why[r]||0)+M[d].r[r];const w=Object.entries(why).sort((a,b)=>b[1]-a[1]).slice(0,7);
+ $('why').replaceChildren(...(w.length?w.map(([r,n])=>el('div',{},el('span',{},r),el('b',{},n0(n)),el('i',{style:'width:'+Math.max(1.5,n/w[0][1]*100)+'%'}))):[el('p',{class:'empty'},'It hasn’t needed to step in.')]));
+ const ev=vs.flatMap(d=>d.events.map(e=>({...e,dev:d.name}))).sort((a,b)=>b.t-a.t).slice(0,5);
+ $('ev').replaceChildren(...(ev.length?ev.map(e=>el('div',{},el('span',{class:'tag '+e.result},e.result==='stopped'?'Stopped':'Asked you'),el('p',{},e.why.length>150?e.why.slice(0,149)+'…':e.why),el('span',{class:'mute'},e.dev+', '+ago(e.t)))):[el('p',{class:'empty'},'No warnings yet.')]));
+ const su=vs.flatMap(d=>(d.setup||[]).flatMap(r=>r.problems.map(p=>({...p,on:[r.app,r.version].filter(Boolean).join(' ')+', '+d.name})))).sort((a,b)=>'high medium low'.indexOf(a.level)-'high medium low'.indexOf(b.level));
+ $('navs').textContent=su.length||'';$('su').replaceChildren(...(su.length?su.map(p=>el('div',{class:'fix'},el('span',{class:'tag '+({high:'danger',medium:'review'}[p.level]||'clear')},{high:'Fix now',medium:'Fix soon'}[p.level]||'Worth doing'),el('div',{},el('b',{},p.title),el('p',{},p.fix)),el('span',{class:'mute'},p.on))):[el('p',{class:'empty'},vs.some(d=>(d.setup||[]).length)?'No known problems with the setup.':'No setup check yet.')]));
+ const UW={red:'Update now',orange:'Update soon',green:'Up to date',gray:'Can’t tell'},uv=vs.filter(d=>d.updates),ui=uv.flatMap(d=>d.updates.items.map(u=>({...u,dev:d.name}))),old=ui.filter(u=>u.color!=='green').sort((a,b)=>'red orange gray'.indexOf(a.color)-'red orange gray'.indexOf(b.color)),fine=ui.filter(u=>u.color==='green');
+ $('navu').textContent=old.filter(u=>u.color!=='gray').length||'';
+ $('us').replaceChildren(...[...uv].sort((a,b)=>(a.updates.score??101)-(b.updates.score??101)).map(d=>{const u=d.updates,q=u.items.filter(i=>i.color==='gray').length,R=38,C=2*Math.PI*R,s=sv('svg',{viewBox:'0 0 92 92',role:'img','aria-label':u.score==null?'No score yet':'Score '+u.score+' out of 100',class:u.color});s.append(sv('circle',{cx:46,cy:46,r:R,fill:'none','stroke-width':10,style:'stroke:var(--raise)'}));if(u.score)s.append(sv('circle',{cx:46,cy:46,r:R,fill:'none','stroke-width':10,'stroke-dasharray':`${u.score/100*C} ${C}`,transform:'rotate(-90 46 46)',style:'stroke:var(--c)'}));s.append(sv('text',{x:46,y:55,'text-anchor':'middle'},u.score==null?'?':u.score));
+  return el('div',{},s,el('div',{},el('p',{class:'name-lg'},d.name),el('p',{},el('span',{class:'tag '+u.color},UW[u.color])),q?el('p',{class:'mute'},q+' couldn’t be checked'):null))}));
+ $('ul').replaceChildren(...(old.length?old.map(u=>el('div',{class:'fix'},el('span',{class:'tag '+u.color},UW[u.color]),el('div',{},el('b',{},(u.name+' '+u.version).trim()),el('p',{},u.detail),u.fix?el('p',{},'To update: '+u.fix):null),el('span',{class:'mute'},u.dev))):[el('p',{class:'empty'},uv.length?'Nothing needs updating.':'No update check yet.')]));
+ $('uo').textContent=fine.length?'Up to date: '+[...new Set(fine.map(u=>u.name))].join(', ')+'.':'';
+ $('devs').replaceChildren(...vs.map(d=>{const q=quiet(d),f=d.items.filter(need).length;return el('div',{class:q?'quiet':'on'},el('p',{class:'name-lg'},d.name),el('p',{},q?(d.seen?'Quiet since '+ago(d.seen):'No activity yet'):'Running, active '+ago(d.seen)),el('p',{class:'mute'},d.app+', '+pl(d.items.length,'item')+(f?', '+f+' to review':'')))}));
+ rows();wall();cols()};
+const press=()=>{for(const b of $('range').children)b.setAttribute('aria-pressed',String(+b.dataset.v===S.range));for(const b of $('look').children)b.setAttribute('aria-pressed',String(b.dataset.v===root.dataset.look))};
+$('range').onclick=e=>{const v=e.target.dataset.v;if(v){S.range=+v;press();draw()}};
+$('look').onclick=e=>{const v=e.target.dataset.v;if(v){root.dataset.look=v;try{localStorage.setItem('grrrds-look',v)}catch{}press()}};
+$('dev').append(el('option',{value:'all'},D.devices.length===1?'This device':'All '+D.devices.length+' devices'),...(D.devices.length>1?D.devices.map((d,i)=>el('option',{value:String(i)},d.name)):[]));
+$('dev').onchange=e=>{S.dev=e.target.value;S.open=null;S.all=false;draw()};
+$('find').oninput=e=>{S.find=e.target.value.trim();S.all=false;rows()};
+$('go').onclick=()=>{S.flt='need';S.find='';$('find').value='';rows();$('items').scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+$('sample').hidden=!D.sample;press();draw();
+const ro=new ResizeObserver(()=>{wall();cols()});ro.observe($('wall').parentElement);
+}
+</script>
+</body>
+</html>
