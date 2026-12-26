@@ -5,13 +5,13 @@
 <!--LOCK-->
 <title>Grrrds dashboard</title>
 <link rel="icon" type="image/svg+xml" href="FAVICON">
-<meta name="claude:search" content="A security dashboard for AI agents. It shows which skills, plugins and connectors need attention, an hour-by-hour wall of checked, questioned and stopped actions, the reasons behind them, and whether protection is running on each device. Dark violet and lime neon look, with a calm light alternative.">
+<meta name="claude:search" content="A security dashboard for AI agents. It shows which skills, plugins and connectors need attention, an hour-by-hour wall of checked, questioned and stopped actions, the reasons behind them, and whether protection is running on each device. Dark black, yellow and cyan look, with a calm light alternative.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 /*FONTS*/
-:root{--violet:#5b3df5;--lime:#defb3e;--cream:#efe7da;--ink:#191307}
-:root[data-look=neon]{color-scheme:dark;--bg:#0c0916;--card:#161125;--raise:#211a36;--line:#2e2548;--text:#efe7da;--mute:#aaa1bd;--act:#7c63ff;--ask:#ffb02e;--stop:#ff4b5c;--ok:#defb3e;--good:#3fd07f;--ramp:#1d1632;--link:#b3a4ff;--cut:16px;--r:0px}
-:root[data-look=calm]{color-scheme:light;--bg:#f2f2f2;--card:#fafafa;--raise:#e8e8ec;--line:#d8d8d8;--text:#171719;--mute:#5d5d67;--act:#5b3df5;--ask:#c98a00;--stop:#b81d3e;--ok:#defb3e;--good:#17864a;--ramp:#e6e4f3;--link:#4a2ee0;--cut:0px;--r:10px}
+:root{--yellow:#ffc800;--ink:#07090d}
+:root[data-look=neon]{color-scheme:dark;--bg:#07090d;--card:#171a20;--raise:#252a33;--line:#363b45;--text:#fff0b8;--mute:#bdb497;--act:#00afc4;--ask:#c75b00;--stop:#c9222e;--ok:#1f8a4c;--good:#1f8a4c;--ramp:#22262e;--link:#00e5ff;--cut:16px;--r:0px}
+:root[data-look=calm]{color-scheme:light;--bg:#f2f2f2;--card:#fafafa;--raise:#e8e8e8;--line:#d8d8d8;--text:#07090d;--mute:#5d5d5d;--act:#00808f;--ask:#c75b00;--stop:#c9222e;--ok:#1f8a4c;--good:#1f8a4c;--ramp:#dcebed;--link:#006b78;--cut:0px;--r:10px}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "SW Plex","IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big,.name-lg{font-family:"SW Archivo","Archivo Narrow","Arial Narrow",system-ui,sans-serif;font-stretch:75%}
@@ -30,7 +30,7 @@ nav a:hover{background:var(--card);color:var(--text)}nav a span{color:var(--text
 .looks{margin-top:auto;padding:0 6px}.looks p{margin-bottom:6px}
 .seg{display:flex;background:var(--raise);padding:3px;border-radius:var(--r)}
 .seg button{flex:1;border:0;background:none;padding:9px 12px;cursor:pointer;color:var(--mute);border-radius:calc(var(--r)*.7);white-space:nowrap}
-.seg button[aria-pressed=true]{background:var(--violet);color:#fff;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--yellow);color:var(--ink);font-weight:600}
 main{padding:18px clamp(16px,2.4vw,32px) 56px;display:grid;gap:14px;align-content:start}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.bar label{flex:1 1 220px}
 input,select{width:100%;height:44px;background:var(--card);border:1px solid var(--line);padding:0 14px;border-radius:var(--r)}
@@ -38,9 +38,9 @@ input::placeholder{color:var(--mute)}.bar select{flex:0 1 200px;width:auto}
 .card{background:var(--card);padding:20px 22px;border-radius:var(--r);clip-path:polygon(0 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%)}
 .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:14px}
 .hero{display:grid;grid-template-columns:minmax(230px,4fr) minmax(0,8fr);background:var(--card);border-radius:var(--r);overflow:hidden;clip-path:polygon(0 0,calc(100% - var(--cut)*1.6) 0,100% calc(var(--cut)*1.6),100% 100%,0 100%)}
-.say{background:var(--violet);color:var(--cream);padding:30px 26px;display:flex;flex-direction:column;align-items:flex-start}
-.say p{max-width:34ch}.say button{margin-top:auto;border:0;background:var(--lime);color:var(--ink);font-weight:600;padding:13px 20px;cursor:pointer;border-radius:var(--r)}
-.say button:hover{background:#eaff6b}.say div{height:26px}.say :focus-visible{outline-color:var(--cream)}
+.say{background:var(--yellow);color:var(--ink);padding:30px 26px;display:flex;flex-direction:column;align-items:flex-start}
+.say p{max-width:34ch}.say button{margin-top:auto;border:0;background:var(--ink);color:var(--yellow);font-weight:600;padding:13px 20px;cursor:pointer;border-radius:var(--r)}
+.say button:hover{background:#252a33}.say div{height:26px}.say :focus-visible{outline-color:var(--ink)}
 .wall{padding:20px 22px 16px}.wall svg,.chart svg{display:block;width:100%}
 svg text{fill:var(--mute);font-size:12px;font-family:"SW Plex",system-ui,sans-serif}
 .key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px;color:var(--mute)}.key span{display:inline-flex;align-items:center;gap:7px}
