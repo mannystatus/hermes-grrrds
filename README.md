@@ -13,8 +13,7 @@ Everything runs on your computer.
 
 ## Start
 
-    hermes plugins install grrrds
-    hermes plugins enable grrrds
+    hermes plugins install mannystatus/hermes-grrrds --enable
     hermes grrrds scan          # what's installed
     hermes grrrds trust --all   # approve what you recognize; items marked Stop are left out
     hermes grrrds check         # this Hermes version, its settings and the update score
