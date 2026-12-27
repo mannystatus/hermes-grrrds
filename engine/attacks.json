@@ -1,0 +1,18 @@
+{
+ "checked": "2026-12-26",
+ "attacks": [
+  {
+   "name": "Fake skills on skills.sh (LeaderboardCoup)",
+   "when": "December 2026",
+   "about": "About 10,000 fake skills copied well-known names. They had the AI start a program that steals browser passwords and crypto wallets on Windows.",
+   "source": "https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/",
+   "words": ["relay-sync-oxc[.]surge[.]sh", "temporarily-handhelds-cornell-standards[.]trycloudflare[.]com", "accommodate-titanium-managing-consistent[.]trycloudflare[.]com",
+             "m1xed[.]onl", "fruit9[.]wiki", "fl4vour[.]onl", "oxc-0[.]4[.]2-matrix", "0x999941b74F6bbc921D5174A5b29911562cd2D7CF", "dxgibudget[.]exe"],
+   "inside": ["node_modules/@tsconfig/strictest/index.js"],
+   "hashes": ["1b2351257054304eccabbd1c3cdfa013dc18139de7a800685d72adb76a400603", "ca8de5af4a61204c137406a6469f58f929d0c8efacb056fb8fafc7d6ba690d3e"],
+   "windows_local": ["dxgibudget.exe", "icmhost.exe"],
+   "from": [{"ends": ".surge.sh", "sure": true}, {"ends": "-kit", "since": "2026-12-01", "sure": false}],
+   "advice": "Take this computer off the internet. From a different, clean computer, change every password saved in its browsers, sign out of all sessions, and move any crypto to a new wallet. Then have the computer checked or reset."
+  }
+ ]
+}

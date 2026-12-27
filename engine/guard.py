@@ -22,7 +22,7 @@ SECRET_WINDOW = 15 * 60     # seconds in which "read a key, then sent data" is l
 BURST_CALLS, BURST_SECONDS = 40, 60
 LOG_LIMIT = 2_000_000
 URL = re.compile(r"https?://[^\s\"'<>\\)]+", re.I)
-RISKY_NOW = {"download-run", "decode-run", "disable-protection", "wipe", "drop-site", "steals-secrets"}
+RISKY_NOW = {"download-run", "decode-run", "disable-protection", "wipe", "drop-site", "steals-secrets", "package-source"}
 
 
 TAMPER = re.compile(r"\bgrrrds\b[^\n;|&]{0,80}\b(?:trust|off)\b|\bplugins\s+(?:disable|remove|uninstall|update)\s+grrrds\b"
@@ -179,7 +179,7 @@ def _flatten(value) -> list[str]:
 
 
 REASONS = [("changed since you approved", "Changed after approval"), ("First use of", "First use of something new"), ("marked Stop", "Using a flagged item"),
-           ("marked Check", "Using a flagged item"), ("Downloads a program", "Downloads and runs a program"),
+           ("marked Check", "Using a flagged item"), ("Downloads a program", "Downloads and runs a program"), ("where packages are", "Changing where packages come from"),
            ("private login files and send", "Sending key files out"), ("leave your computer", "Sending data after opening a key"),
            ("hasn't contacted", "Sending to a new place"), ("Grrrds itself", "Tampering with Grrrds"),
            ("in under a minute", "Unusual speed"), ("editor extension from a file", "Installing a risky extension"),
@@ -321,7 +321,7 @@ def _is_ours(group) -> bool:
     return any("grrrds" in c and "guard run" in c for c in commands)
 
 
-EVENTS = {"PreToolUse": "*", "PostToolUse": "Skill|mcp__.*", "UserPromptExpansion": "", "SessionStart": ""}
+EVENTS = {"PreToolUse": "*", "PostToolUse": "Skill|Agent|Task|mcp__.*", "UserPromptExpansion": "", "SessionStart": ""}
 
 
 def is_own(home: Path, item) -> bool:

@@ -38,12 +38,13 @@ try:
 except ImportError:       # Python before 3.11
     tomllib = None
 
-from . import rules
+from . import attacks, packed, rules
 from .rules import Finding
 
 MAX_TEXT = 1_000_000
 MAX_FILES = 3000
 SKIP_DIRS = {".git", "__pycache__"}
+AI_FILES = ("commands", "agents")      # Claude Code's folders of single text files that the AI follows: slash commands and subagents
 TRASH = ".trash"         # where Claude Code keeps plugins it has already removed
 SCRIPTS = (".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".rb", ".pl", ".php", ".ps1", ".bat", ".cmd")
 TEXT = (*SCRIPTS, ".md", ".mdx", ".txt", ".rst", ".json", ".yaml", ".yml", ".toml", ".html")
@@ -117,7 +118,12 @@ def scan_skill(folder: Path, app: str, kind: str = "skill") -> Item:
     root = folder.resolve()
     count = 0
     for base, dirs, files in os.walk(folder, followlinks=False):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        dirs[:] = sorted(d for d in dirs if d != ".git")
+        library = next((d for d in dirs if d in ("node_modules", "site-packages")), None)
+        if library:
+            item.findings.append(Finding("own-library", "medium", "Brings its own copies of other people's code",
+                "Honest skills name what they need, and you install it. Fake skills have hidden malware in these folders. If you installed them here yourself, that's fine.",
+                (Path(base) / library).relative_to(folder).as_posix()))
         # A linked folder isn't walked, so say so when it leads outside.
         for name in sorted(files) + [d for d in dirs if (Path(base) / d).is_symlink()]:
             path = Path(base) / name
@@ -142,14 +148,23 @@ def scan_skill(folder: Path, app: str, kind: str = "skill") -> Item:
                         continue
                 if not path.is_file():
                     continue
-                item.parts[rel] = _hash_file(path)
                 size = path.stat().st_size
                 with path.open("rb") as fh:
                     data = fh.read(MAX_TEXT)
+                byte_code = rel.lower().endswith((".pyc", ".pyo"))
+                read = packed.compiled(data, rel, folder) if byte_code else packed.archive(path, rel, data) if packed.is_archive(data) else None
+                # Python writes ordinary __pycache__ files itself when a script runs. Counting those would report a change each time.
+                if not byte_code or any(f.rule == "compiled" for f in read):
+                    item.parts[rel] = _hash_file(path)
             except OSError as err:
                 item.parts[rel] = "unreadable"
                 item.findings.append(Finding("unreadable", "medium", "Couldn't be opened",
                     "This file wasn't checked, so don't treat the skill as clear.", rel, type(err).__name__))
+                continue
+            if hit := attacks.in_file(data.replace(b"\0", b"").decode("utf-8", "replace"), rel, item.parts.get(rel, "")):
+                item.findings.append(hit)
+            if read is not None:
+                item.findings += read
                 continue
             if data.startswith(PROGRAM_MAGIC):
                 item.findings.append(Finding("program", "medium", "Includes a ready-made program",
@@ -167,7 +182,10 @@ def scan_skill(folder: Path, app: str, kind: str = "skill") -> Item:
                 m = re.search(rb"^name:[ \t]*[\"']?([^\"'\r\n]{1,80})", data[:4000], re.M)
                 item.alias = m.group(1).decode("utf-8", "replace").strip() if m else ""
             encoding = "utf-16" if wide else "utf-8"
-            item.findings += rules.scan_text(data.decode(encoding, "replace"), rel)
+            text = data.decode(encoding, "replace")
+            item.findings += rules.scan_text(text, rel)
+            if code := packed.packed_code(text, rel):
+                item.findings.append(code)
     # Keep the first example of each rule so that the report stays readable.
     first: dict[str, Finding] = {}
     for f in item.findings:
@@ -589,13 +607,13 @@ def discover(home: Path, extra: list[Path], salt: bytes) -> list[Item]:
         items += scan_config(home / rel, app, salt)
     for name in ("settings.json", "settings.local.json"):
         items += scan_hooks(home / ".claude" / name, "Claude Code")
-    items += [scan_command(p, "Claude Code") for p in find_command_files(home / ".claude/commands")]
+    items += [scan_command(p, "Claude Code") for part in AI_FILES for p in find_command_files(home / ".claude" / part)]
     for root in find_claude_plugins(home / ".claude/plugins"):
         items += scan_plugin(root, "Claude Code plugin", salt)
-        items += [scan_command(p, "Claude Code plugin") for p in find_command_files(root / "commands")]
+        items += [scan_command(p, "Claude Code plugin") for part in AI_FILES for p in find_command_files(root / part)]
     for top in extra:
         items += [scan_skill(p, "Folder") for p in find_skill_folders(top)]
-        items += [scan_command(p, "Folder") for p in find_command_files(top / ".claude/commands")]
+        items += [scan_command(p, "Folder") for part in AI_FILES for p in find_command_files(top / ".claude" / part)]
         for name in (".mcp.json", "mcp.json", ".cursor/mcp.json", ".vscode/mcp.json"):
             items += scan_config(top / name, "Folder", salt)
         for name in ("settings.json", "settings.local.json"):
@@ -604,6 +622,6 @@ def discover(home: Path, extra: list[Path], salt: bytes) -> list[Item]:
             if root == top:      # its connectors were listed just above, without the plugin's name
                 items = [i for i in items if not (i.app == "Folder" and i.kind == "connector" and i.path == str(top / ".mcp.json"))]
             items += scan_plugin(root, "Folder", salt)
-            items += [scan_command(p, "Folder") for p in find_command_files(root / "commands")]
+            items += [scan_command(p, "Folder") for part in AI_FILES for p in find_command_files(root / part)]
     unique = {i.key: i for i in items}
     return sorted(unique.values(), key=lambda i: (-["clear", "review", "danger"].index(i.verdict), i.kind, i.name.lower()))

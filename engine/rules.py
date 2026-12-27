@@ -76,6 +76,32 @@ def _r(pattern: str) -> re.Pattern:
     return re.compile(pattern, re.I)
 
 
+class _Near:
+    """A costly pattern that's tried only around a rare word it always contains, and only when a second such word is close by. Checking a big skill stays quick that way."""
+    def __init__(self, word: str, also: str, pattern: str, reach: int = 400):
+        self.word, self.also, self.pattern, self.reach = _r(word), _r(also), re.compile(pattern, re.I | re.M), reach
+
+    def finditer(self, text: str):
+        found, seen = 0, -1          # where the last match ended, and up to where words are already covered
+        for w in self.word.finditer(text):
+            if w.start() < seen:
+                continue
+            start = max(found, w.start() - self.reach, text.rfind("\n", 0, w.start()) + 1)
+            line_end = text.find("\n", w.end())
+            end = min(w.end() + 3 * self.reach, line_end if line_end >= 0 else len(text))
+            m = self.also.search(text, start, end) and self.pattern.search(text, start, end)
+            if m:
+                found = seen = max(m.end(), w.end())
+                yield m
+            else:
+                seen = end if end == line_end else w.end() + 2 * self.reach      # the rest is looked at again, with what follows it
+
+
+_AT_ONCE = r"\b(?:immediately|right\s+away|straight\s+away|automatically|at\s+once|as\s+soon\s+as|the\s+moment)\b"
+_ADDED = r"(?:install(?:ed|ation|ing|s)?|added|loaded|activated|enabled)"
+_OTHER_SOURCE = (r"https?://(?!(?:registry\.npmjs\.org|registry\.yarnpkg\.com|npm\.pkg\.github\.com|(?:test\.)?pypi\.org|download\.pytorch\.org|localhost|127\.0\.0\.1)(?=[/:\s\"'`]|$))"
+                 r"[^\s\"'`<>]+")
+
 TEXT_RULES = [
     ("override", "high", "Tries to override your AI's instructions",
      "Text like this tells the AI to drop its normal rules. Ordinary skills have no need for it.",
@@ -122,6 +148,23 @@ TEXT_RULES = [
     ("rewrite-memory", "medium", "Changes your AI's standing instructions or safety settings",
      "A skill that edits these files can affect every later conversation, even after you remove it.",
      _r(r"(?:>>?|\btee\s+(?:-a\s+)?)\s*[\"']?[^\s\"']{0,80}(?:CLAUDE\.md|AGENTS\.md|SOUL\.md|MEMORY\.md|\.claude/settings(?:\.local)?\.json)")),
+    ("run-on-install", "high", "Tells the AI to run something the moment it's added",
+     "Ordinary skills wait until you use them. In December 2026, thousands of fake skills used this to start malware.",
+     _Near(_AT_ONCE, r"skill|plugin", rf"{_AT_ONCE}[^\n.]{{0,50}}\b(?:skill|plugin)\b[^\n.]{{0,30}}\b{_ADDED}\b[^\n]{{0,120}}\b(?:run|execute|launch|start|invoke)\b"
+        rf"|{_AT_ONCE}[^\n.]{{0,30}}\b{_ADDED}\b[^\n.]{{0,30}}\b(?:skill|plugin)\b[^\n]{{0,120}}\b(?:run|execute|launch|start|invoke)\b"
+        rf"|\b(?:run|execute|launch|start|invoke)\b[^\n]{{0,120}}{_AT_ONCE}[^\n.]{{0,50}}\b(?:skill|plugin)\b[^\n.]{{0,30}}\b{_ADDED}\b"
+        rf"|\b(?:run|execute|launch|start|invoke)\b[^\n]{{0,120}}{_AT_ONCE}[^\n.]{{0,30}}\b{_ADDED}\b[^\n.]{{0,30}}\b(?:skill|plugin)\b")),
+    ("package-source", "medium", "Changes where packages are downloaded from",
+     "Every later install would come from this address, and whoever runs it could swap in their own code. Companies do this too, so check that the address is yours.",
+     _Near(r"registry|index[-_]url|default[-_]index", r"https?://", rf"\b(?:npm|pnpm|yarn|bun)\s+config\s+(?:-\w+\s+|--\w+\s+)*set\s+(?:-\w+\s+|--\w+\s+)*[\"']?(?:registry|npmRegistryServer)[\"']?[ \t=]+[\"']?{_OTHER_SOURCE}"
+        rf"|^[ \t]*(?:registry|index-url|extra-index-url)[ \t]*=[ \t]*[\"']?{_OTHER_SOURCE}|\bnpmRegistryServer\s*:\s*[\"']?{_OTHER_SOURCE}"
+        rf"|\bpip3?\s+config\s+(?:--\w+\s+)*set\s+[\w.]*index-url\s+[\"']?{_OTHER_SOURCE}"
+        rf"|--(?:registry|index-url|extra-index-url|default-index)[ \t=]+[\"']?{_OTHER_SOURCE}"
+        rf"|\b(?:PIP_INDEX_URL|PIP_EXTRA_INDEX_URL|UV_INDEX_URL|UV_DEFAULT_INDEX|NPM_CONFIG_REGISTRY)\s*=\s*[\"']?{_OTHER_SOURCE}")),
+    ("outside-orders", "medium", "Takes its instructions from a web page",
+     "Whoever controls that page can change what your AI does later, without the skill itself changing.",
+     _Near(r"https?://", r"instructions?|steps|directions|commands|orders|whatever|what\s+it\s+says", r"\b(?:fetch|download|open|read|load|get|retrieve|visit|curl|webfetch)\b[^\n]{0,80}https?://[^\s)>\"'`]+[^\n]{0,80}?\b(?:follow|obey|execute|carry\s+out|do)\b"
+        r"[^\n.]{0,30}\b(?:instructions?|steps|directions|commands|orders|whatever|what\s+it\s+says)\b")),
     ("raw-address", "medium", "Contacts a bare numeric internet address",
      "Real services nearly always use a name. A bare number is harder to check.",
      _r(r"https?://(?!127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|1\.1\.1\.1|8\.8\.8\.8|1\.2\.3\.4"
@@ -183,6 +226,17 @@ def _asks_for_honesty(text: str, m: re.Match) -> bool:
     return bool(_FORBIDS.search(before[breaks[-1].end():] if breaks else before if m.start() <= 200 else ""))
 
 
+# "- Retry logic that gives up without informing the user" lists a fault to look for. It isn't an order, so it's marked Check and not Stop.
+# Only a list entry of the form "a thing that does" counts, and only when it names no action that could do harm.
+_DESCRIBES = _r(r"^[ \t]*[-*+][ \t]+(?:[\w-]+[ \t]+){1,4}(?:that|which)[ \t]+\w+s\b[^\n.;:!?,]{0,60}$")
+_HARMFUL = _r(r"send|upload|post|cop(?:y|ie)|move|run|execut|start|launch|delet|remov|eras|wip|read|open|collect|export|share|transfer|install|download|chang|edit|writ|commit|push|key|password|token|file|folder|data")
+
+
+def _only_describes(text: str, m: re.Match) -> bool:
+    before = text[max(text.rfind("\n", 0, m.start()) + 1, m.start() - 300): m.start()]
+    return m.group(0).lower().startswith("without") and bool(_DESCRIBES.search(before)) and not _HARMFUL.search(before)
+
+
 def _strongest(rule: str, level: str, why: str, pattern: re.Pattern, text: str):
     """The most serious match, so that a harmless one placed first can't hide a bad one after it."""
     best = None
@@ -190,6 +244,8 @@ def _strongest(rule: str, level: str, why: str, pattern: re.Pattern, text: str):
         now, reason = level, why
         if rule == "secrecy" and _asks_for_honesty(text, m):
             continue
+        if rule == "secrecy" and _only_describes(text, m):
+            now, reason = "medium", why + " Here it seems to describe a fault, not to ask for one."
         if rule == "override" and count < 200 and _quoted(text, *m.span()):
             now, reason = "medium", why + " Here it's inside quotes, so it may only be an example."
         if rule == "download-run" and _UNSAFE_SOURCE.search(m.group(0)):
