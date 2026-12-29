@@ -45,7 +45,7 @@ def judge(store: baseline.Store, home: Path, tool_name: str, args: dict, session
     event = {"tool_name": tool, "tool_input": given, "session_id": session_id}
     use, why, rule = autoscan.before_use(store, home, tool_name, args, skip=HERE)
     with store.lock():
-        ask, notes = guard.judge(event, home.parent, store, app="Hermes", check_changes=False)
+        ask, notes = guard.judge(event, home.parent, store)
         if why:
             ask.insert(0, why)
         stop = use == "block" or any(part in reason for part in REFUSE for reason in ask)

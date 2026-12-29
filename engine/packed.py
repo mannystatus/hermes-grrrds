@@ -4,17 +4,25 @@ Reads only. Nothing is unpacked to the disk, and nothing is ever run.
 """
 from __future__ import annotations
 
-import bz2
 import io
-import lzma
 import re
 import tarfile
 import zipfile
 import zlib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import rules
 from .rules import Finding
+
+# Some copies of Python are built without these two. The rest must still work there: such a file then counts as only partly checked.
+try:
+    import bz2
+except ImportError:
+    bz2 = None
+try:
+    import lzma
+except ImportError:
+    lzma = None
 
 MAX_INSIDE = 2000             # files looked at in one archive
 MAX_ONE = 1_000_000           # characters read from each
@@ -72,7 +80,7 @@ def is_archive(data: bytes) -> bool:
 
 
 BROKEN = (OSError, ValueError, RuntimeError, NotImplementedError, EOFError, MemoryError, zipfile.BadZipFile, zipfile.LargeZipFile,
-          tarfile.TarError, zlib.error, lzma.LZMAError)
+          tarfile.TarError, zlib.error, *([lzma.LZMAError] if lzma else []))
 
 
 def _zip(raw: bytes):
@@ -88,6 +96,8 @@ def _zip(raw: bytes):
 
 def _tar(raw: bytes, kind: str):
     if kind:
+        if (kind == "bz2" and not bz2) or (kind == "xz" and not lzma):
+            raise ValueError("this Python can't open it")
         unpack = zlib.decompressobj(31) if kind == "gz" else bz2.BZ2Decompressor() if kind == "bz2" else lzma.LZMADecompressor()
         raw = unpack.decompress(raw, MAX_ALL + 1)
         if len(raw) > MAX_ALL:
@@ -125,6 +135,9 @@ def archive(path: Path, rel: str, data: bytes) -> list[Finding]:
                                      "Documents don't contain these. Your AI can unpack and run it, and most checks don't look there.", rel, name))
             if document and low.endswith("vbaproject.bin"):
                 found.append(Finding("macros", "medium", "Includes a document with macros", "Macros are small programs that run inside Office apps.", rel, name))
+            if rules.is_key_file(PurePosixPath(name).name):
+                found.append(rules.unopened(place))
+                continue
             if locked:
                 found.append(Finding("password-archive", "medium", "Includes a password-protected file",
                                      "A locked archive can't be checked, which is often why it is locked.", rel, name))

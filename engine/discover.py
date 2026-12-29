@@ -116,7 +116,7 @@ def _hash_file(path: Path) -> str:
 def scan_skill(folder: Path, app: str, kind: str = "skill") -> Item:
     item = Item(kind, app, folder.name, str(folder))
     root = folder.resolve()
-    count = 0
+    count, runs = 0, None
     for base, dirs, files in os.walk(folder, followlinks=False):
         dirs[:] = sorted(d for d in dirs if d != ".git")
         library = next((d for d in dirs if d in ("node_modules", "site-packages")), None)
@@ -147,6 +147,10 @@ def scan_skill(folder: Path, app: str, kind: str = "skill") -> Item:
                     if path.is_dir() or not target.is_relative_to(root):
                         continue
                 if not path.is_file():
+                    continue
+                if rules.is_key_file(path):
+                    item.parts[rel] = "not opened"
+                    item.findings.append(rules.unopened(rel))
                     continue
                 size = path.stat().st_size
                 with path.open("rb") as fh:
@@ -184,8 +188,12 @@ def scan_skill(folder: Path, app: str, kind: str = "skill") -> Item:
             encoding = "utf-16" if wide else "utf-8"
             text = data.decode(encoding, "replace")
             item.findings += rules.scan_text(text, rel)
+            if m := rules.RUNS_KEY_FILE.search(text):
+                runs = runs or rules.runs_unopened(rel, text, m)
             if code := packed.packed_code(text, rel):
                 item.findings.append(code)
+    if runs and any(f.rule == "key-file" for f in item.findings):
+        item.findings.append(runs)
     # Keep the first example of each rule so that the report stays readable.
     first: dict[str, Finding] = {}
     for f in item.findings:
@@ -206,6 +214,10 @@ def scan_skill(folder: Path, app: str, kind: str = "skill") -> Item:
 def scan_command(path: Path, app: str) -> Item:
     """A slash command: one text file that the AI follows, so it gets the same check as a skill."""
     item = Item("skill", app, path.stem, str(path))
+    if rules.is_key_file(path):           # a link with a harmless name
+        item.parts[path.name], item.findings = "not opened", [rules.unopened(path.name)]
+        item.fingerprint = _combined(item.parts)
+        return item
     try:
         item.parts[path.name] = _hash_file(path)
         with path.open("rb") as fh:
@@ -279,6 +291,8 @@ def _parse(path: Path):
 
 
 def _parse_text(path: Path):
+    if rules.is_key_file(path):           # a plugin can name any file as its settings
+        raise ValueError("holds keys or sign-ins, so it isn't opened")
     text = path.read_text("utf-8-sig")
     if path.suffix == ".toml":
         if tomllib is None:
@@ -467,6 +481,10 @@ def _hook(event: str, text: str, path: Path, app: str, root: Path | None, owner:
     for rel, script in _hook_scripts(text, root):
         try:
             if not script.is_file():
+                continue
+            if rules.is_key_file(script):
+                item.parts[rel] = "not opened"
+                found.append(rules.unopened(rel))
                 continue
             item.parts[rel] = _hash_file(script)
             with script.open("rb") as fh:

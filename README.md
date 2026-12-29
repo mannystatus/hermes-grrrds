@@ -1,10 +1,10 @@
 # Grrrds for Hermes
 
-Checks your Hermes skills, plugins and connectors for warning signs, and asks or stops before a risky one is used.
+Checks your Hermes skills, plugins and connectors for warning signs, and asks or refuses before an unapproved skill or connector is used.
 Everything runs on your computer.
 
 - **Automatic scan.** New and changed items are checked each time you send a message. Hermes tells you once about each flagged one.
-- **Before first use.** An unapproved item marked Stop is refused. Anything else you haven't approved brings up Hermes's approval prompt, even with no known problems. "Always allow" covers only that version of that item.
+- **Before first use.** An unapproved skill or connector marked Stop is refused. Any other one you haven't approved brings up Hermes's approval prompt, even with no known problems. "Always allow" covers only that version of that item. See "What it asks about" for exactly when.
 - **Risky actions.** Sending private keys out or wiping your home folder is refused. Other warnings go to Hermes's approval prompt, where "always allow" covers only that exact action.
 - **Editor extensions.** If your AI tries to install a VS Code or Cursor extension that was removed from its store as malware or a fake, it's refused.
 - **Setup check.** Looks up known vulnerabilities in your Hermes version, and finds risky settings.
@@ -21,10 +21,23 @@ Everything runs on your computer.
 
 In a chat, `/grrrds` shows the results. It can't approve anything: approving works only from your own terminal.
 
+## What it asks about
+
+| Your AI wants to | An item you haven't approved |
+|---|---|
+| Open a skill, also one that comes with a plugin | Asks, or refuses if it's marked Stop |
+| Call a connector's tool (`mcp__...`) | Asks, or refuses if it's marked Stop |
+| Run a terminal command or code that names the folder of one of your skills (not a plugin's) | Asks, or refuses if it's marked Stop |
+| Call a tool that another plugin added to Hermes itself | **Not held for approval.** The plugin is scanned, and you're told if it's flagged. |
+
+Hermes doesn't tell plugins which plugin a tool belongs to, so Grrrds can't match such a call to the plugin it scanned. A plugin's hooks run as soon as Hermes loads it.
+So check a new plugin with `hermes grrrds scan` before you turn it on. The risky action checks do look at every tool call.
+
 ## What it touches
 
 - **Network:** none. No telemetry, no accounts, no self-updating. The vulnerability, release and removed-extension lists are dated files inside the plugin.
-- **Reads:** your `skills` and `plugins` folders and `config.yaml`. It checks who may open `.env`, but never opens it or any sign-in file.
+- **Reads:** your `skills` and `plugins` folders and `config.yaml`. For your profile's `.env`, it checks only who may open it.
+- **Never opens:** `.env` files, private keys or sign-in files such as `auth.json`, wherever they are. Inside a skill or plugin it goes by the file's name, marks the item Check, and says the file wasn't opened. It can't tell when such a file changes. Samples such as `.env.example` are read, and so are project settings such as `.npmrc`, because those can change where packages come from.
 - **Also reads:** your system's version and update records, such as `/var/log/apt` on Ubuntu or `InstallHistory.plist` on a Mac, to see when it was last updated.
 - **Writes:** its own data folder, plus an export file only where you ask for one.
 - **Shell commands and background processes:** none. `dashboard` opens the page in your browser unless you add `--no-open`.
@@ -33,6 +46,7 @@ In a chat, `/grrrds` shows the results. It can't approve anything: approving wor
 
 ## Limits
 
+- It doesn't hold calls to other plugins' own tools. See "What it asks about".
 - "No known problems" isn't a promise of safety. It can miss things and it can flag safe ones.
 - If you run Hermes with approvals turned off, items marked Check and new ones may go through.
 - Scheduled jobs have nobody to ask, so Hermes normally refuses unapproved items there. Approve what they use first.

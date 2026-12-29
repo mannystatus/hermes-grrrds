@@ -1,8 +1,7 @@
-"""Live guard for Claude Code.
+"""Judges one action before it runs. Every app's plugin shares this file.
 
-Claude Code calls this before each tool use. It records what happened and, when
-something looks wrong, makes Claude Code ask you first. It never approves anything
-on its own: when all is well it stays silent and your normal settings apply.
+It records what happened and, when something looks wrong, gives the reasons to ask you first.
+It never approves anything, and changes no app's settings. claudecode.py holds Claude Code's own part.
 """
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ from urllib.parse import urlsplit
 
 from . import removed, rules
 from .baseline import Store, replace
-from .discover import CONFIGS, _hooks, plugin_of, scan_config, scan_plugin, scan_skill
 
 LEARNING_CALLS = 30         # calls before "never seen before" means anything
 SECRET_WINDOW = 15 * 60     # seconds in which "read a key, then sent data" is linked
@@ -54,42 +52,7 @@ def _norm(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
-def _changed_since_approval(event: dict, home: Path, store: Store, app_name: str,
-                            config: Path | None = None) -> list[str]:
-    """Re-checks only the skill or connector in use, so that each call stays quick."""
-    tool, given = event["tool_name"], event.get("tool_input") or {}
-    approved = store.baseline()
-    out = []
-    if tool == "Skill":
-        wanted = str(given.get("skill") or given.get("command") or given.get("name") or "").split(":")[-1].lstrip("/")
-        for old in approved.values():
-            if old["kind"] == "skill" and old["name"] == wanted and Path(old["path"]).is_dir():
-                if scan_skill(Path(old["path"]), old["app"]).fingerprint != old["fingerprint"]:
-                    out.append(f"The skill “{wanted}” has changed since you approved it.")
-    elif tool.startswith("mcp__"):
-        name = _norm(_source(tool))
-        current = scan_config(config, app_name, store.salt()) if config else []
-        for app, rel in CONFIGS:
-            if app == app_name and not config:
-                current += scan_config(home / rel, app, store.salt())
-        cwd = event.get("cwd")
-        if cwd:
-            current += scan_config(Path(cwd) / ".mcp.json", "Folder", store.salt())
-        for item in current:
-            old = approved.get(item.key)
-            if old and _norm(item.name) == name and old["fingerprint"] != item.fingerprint:
-                out.append(f"The settings for connector “{item.name}” changed since you approved them.")
-        # A plugin's connector is called plugin_PLUGIN_CONNECTOR here, and "PLUGIN: CONNECTOR" in a scan.
-        for key, old in approved.items() if name.startswith("plugin") else ():
-            if old["kind"] == "connector" and old["app"] == "Claude Code plugin" and name == "plugin" + _norm(old["name"]):
-                now = {i.key: i for i in scan_plugin(plugin_of(Path(old["path"])), old["app"], store.salt())}
-                if key in now and now[key].fingerprint != old["fingerprint"]:
-                    out.append(f"The settings for connector “{old['name']}” changed since you approved them.")
-    return out
-
-
-def judge(event: dict, home: Path, store: Store, now: float | None = None, app: str = "Claude Code",
-          config: Path | None = None, check_changes: bool = True) -> tuple[list[str], list[str]]:
+def judge(event: dict, home: Path, store: Store, now: float | None = None) -> tuple[list[str], list[str]]:
     """Returns (reasons to ask the person, quieter notes for the log)."""
     now = time.time() if now is None else now
     tool = str(event["tool_name"])
@@ -161,8 +124,6 @@ def judge(event: dict, home: Path, store: Store, now: float | None = None, app: 
         ask.append(f"The connector “{source}” was used {burst} times in under a minute.")
     state["recent"] = recent[-200:]
 
-    if check_changes:
-        ask += _changed_since_approval(event, home, store, app, config)
     state["calls"] += 1
     if len(state["hosts"]) > 2000:
         state["hosts"] = dict(sorted(state["hosts"].items(), key=lambda kv: -kv[1])[:1500])
@@ -216,65 +177,6 @@ def _log(store: Store, event: dict, ask: list[str], notes: list[str], result: st
         fh.write(json.dumps(entry) + "\n")
 
 
-def _answer(kind: str, decision: str, reason: str) -> str:
-    """Puts an answer in the form Claude Code expects. A typed command can only be stopped, not asked about."""
-    if kind == "UserPromptExpansion":
-        return json.dumps({"decision": "block", "reason": "Grrrds: " + reason})
-    if kind == "SessionStart":
-        return json.dumps({"systemMessage": reason})
-    return json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": "Grrrds: " + reason}})
-
-
-def too_slow(raw: str) -> str:
-    """Claude Code carries on without an answer that takes too long. A huge skill must not get through that way, so ask instead."""
-    try:
-        kind = str(json.loads(raw).get("hook_event_name") or "PreToolUse")
-    except (ValueError, AttributeError, RecursionError):
-        kind = "PreToolUse"
-    if kind in ("PostToolUse", "SessionStart"):
-        return ""
-    return _answer(kind, "ask", "This check took too long, so it isn't finished. Go ahead only if you're sure about this.")
-
-
-def respond(raw: str, home: Path, store_folder: Path) -> str:
-    """Turns Claude Code's message into an answer. Empty means no opinion."""
-    from . import firstuse       # only Claude Code needs this. The Hermes plugin has its own first-use check.
-    kind = ""
-    try:
-        event = json.loads(raw)
-        kind = str(event.get("hook_event_name") or "PreToolUse")
-        store = Store(store_folder)
-        with store.lock():
-            if kind == "PostToolUse":
-                firstuse.finished(event, store)
-                return ""
-            if kind == "SessionStart":
-                text = firstuse.newcomers(event, home, store)
-                return _answer(kind, "", text) if text else ""
-            if kind == "UserPromptExpansion":
-                answer, message = firstuse.typed(event, home, store)
-                _log(store, {"tool_name": "Skill"}, [message] if answer else [], [], "stopped" if answer == "deny" else "")
-                return _answer(kind, "", message) if answer else ""
-            ask, notes = judge(event, home, store, check_changes=False)
-            answer, message, marks = firstuse.look(event, home, store)
-            if message:
-                ask.insert(0, message)
-            if answer == "once":      # a yes to this prompt covers everything it said, so remember it only when this was all it said
-                firstuse.remember_question(event, store, marks if len(ask) == 1 else {})
-            _log(store, event, ask, notes, "stopped" if answer == "deny" else "")
-        decision = "deny" if answer == "deny" else "ask"
-    except Exception as err:   # if the guard itself breaks, ask rather than wave things through
-        if kind == "PostToolUse":
-            return ""
-        ask, decision = [f"The guard couldn't check this action ({type(err).__name__}), so please look at it yourself."], "ask"
-        if kind == "UserPromptExpansion":
-            ask = [f"The guard couldn't check this command ({type(err).__name__}), so it was stopped. See what's wrong with: {firstuse.COMMAND} scan"]
-    if not ask:
-        return ""
-    return _answer(kind, decision, " ".join(dict.fromkeys(ask)))
-
-
 def recent_activity(store: Store, limit: int = 12) -> tuple[int, list[dict]]:
     path = store.folder / "activity.jsonl"
     if not path.exists():
@@ -287,78 +189,3 @@ def recent_activity(store: Store, limit: int = 12) -> tuple[int, list[dict]]:
             continue
     rows = [r for r in rows if isinstance(r, dict) and {"time", "source", "asked", "notes"} <= r.keys()]     # skip damaged lines
     return len(rows), [r for r in rows if r["asked"] or r["notes"]][-limit:][::-1]
-
-
-# --- switching the guard on and off -------------------------------------------
-
-def _settings(home: Path) -> tuple[Path, dict]:
-    path = home / ".claude" / "settings.json"
-    if path.is_symlink():        # kept with someone's dotfiles: change the real file and leave the link alone
-        path = path.resolve()
-    data = json.loads(path.read_text("utf-8-sig")) if path.exists() else {}
-    hooks = data.get("hooks", {}) if isinstance(data, dict) else None
-    if not isinstance(hooks, dict) or not all(isinstance(hooks.get(e, []), list) for e in EVENTS):
-        raise ValueError("unexpected contents")
-    return path, data
-
-
-def _save(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        backup = path.with_name("settings.json.grrrds-backup")
-        backup.write_bytes(path.read_bytes())
-        os.chmod(backup, path.stat().st_mode & 0o777)
-    tmp = path.with_name("settings.json.grrrds-tmp")
-    tmp.write_text(json.dumps(data, indent=2) + "\n", "utf-8")
-    if path.exists():
-        os.chmod(tmp, path.stat().st_mode & 0o777)
-    replace(tmp, path)
-
-
-def _is_ours(group) -> bool:
-    entries = group.get("hooks") if isinstance(group, dict) else None
-    commands = [str(h.get("command", "")) for h in entries if isinstance(h, dict)] if isinstance(entries, list) else []
-    return any("grrrds" in c and "guard run" in c for c in commands)
-
-
-EVENTS = {"PreToolUse": "*", "PostToolUse": "Skill|Agent|Task|mcp__.*", "UserPromptExpansion": "", "SessionStart": ""}
-
-
-def is_own(home: Path, item) -> bool:
-    """Whether a found hook is exactly one that turn_on saved."""
-    _, data = _settings(home)
-    ours = {e: [g for g in data.get("hooks", {}).get(e, []) if _is_ours(g)] for e in EVENTS}
-    return any(i.fingerprint == item.fingerprint and i.name == item.name for i in _hooks(ours, Path(item.path), "Claude Code"))
-
-
-def turn_on(home: Path, command: str) -> Path:
-    path, data = _settings(home)
-    for event, matcher in EVENTS.items():
-        groups = data.setdefault("hooks", {}).setdefault(event, [])
-        groups[:] = [g for g in groups if not _is_ours(g)]
-        hook = {"type": "command", "command": command, "timeout": 20}
-        if event in ("PreToolUse", "UserPromptExpansion"):
-            hook["onFailure"] = "block"      # newer versions of Claude Code then stop, instead of carrying on without the guard
-        groups.append({"matcher": matcher, "hooks": [hook]} if matcher else {"hooks": [hook]})
-    _save(path, data)
-    return path
-
-
-def turn_off(home: Path) -> bool:
-    path, data = _settings(home)
-    hooks, found = data.get("hooks", {}), False
-    for event in list(hooks):
-        if not isinstance(hooks[event], list):
-            continue
-        kept = [g for g in hooks[event] if not _is_ours(g)]
-        found = found or len(kept) != len(hooks[event])
-        if kept or not hooks[event]:
-            hooks[event] = kept
-        else:
-            del hooks[event]
-    if not found:
-        return False
-    if not hooks:
-        del data["hooks"]
-    _save(path, data)
-    return True

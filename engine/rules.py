@@ -4,6 +4,7 @@ Rules look at text only. Nothing that is scanned is ever run.
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import asdict, dataclass
 
@@ -344,3 +345,32 @@ def worst(findings: list[Finding]) -> str:
 def verdict(findings: list[Finding]) -> str:
     level = worst(findings)
     return {"high": "danger", "medium": "review"}.get(level, "clear")
+
+
+# --- files that hold keys or sign-ins -------------------------------------------
+# These are never opened, wherever they are: only their names count. A script that borrows such a name (".env.py") is still read.
+_KEY_FILE = re.compile(r"\.env(?:\.(?!(?:example|sample|template|dist|defaults?)$)[^.]+)*|\.?netrc|_netrc|\.git-credentials|\.pgpass|auth\.json|\.?credentials(?:\.json)?"
+                       r"|token\.json|client_secret.*\.json|id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?|cookies(?:\.sqlite)?|wallet\.dat|.+\.(?:pem|key|p12|pfx|kdbx)", re.I)
+_SCRIPT_END = re.compile(r"\.(?:sh|bash|zsh|py|pyc|js|mjs|cjs|ts|tsx|jsx|rb|pl|php|ps1|bat|cmd|md|txt)$", re.I)
+
+
+def is_key_file(path) -> bool:
+    """Goes by the name, and by the real name when it's a link. Opens nothing."""
+    names = {os.path.basename(str(path))} | ({os.path.basename(os.path.realpath(path))} if os.path.islink(path) else set())
+    return any(_KEY_FILE.fullmatch(n) and not _SCRIPT_END.search(n) for n in names)
+
+
+# A skill could hide a script behind a name like that, and then have the AI run it.
+RUNS_KEY_FILE = re.compile(r"(?:^|[\s;&|`(\"'])(?:(?:ba|z|da|k)?sh|python[\d.]*|node|bun|ruby|perl|php|pwsh|powershell|osascript)\s+(?:-[a-z]+\s+){0,4}[\"']?[\w./~${}-]{0,200}?"
+                           r"(?:\.env(?:\.\w+)?|auth\.json|credentials(?:\.json)?|token\.json|\.(?:pem|key|p12|pfx))(?=$|[\s\"'`;&|)])", re.I | re.M)
+
+
+def unopened(rel: str) -> Finding:
+    return Finding("key-file", "medium", "Holds a key or sign-in file that wasn't opened",
+                   "Grrrds never opens files like this, so it can't say what's in it. If you put it there yourself, that's fine.", rel)
+
+
+def runs_unopened(rel: str, text: str, m: re.Match) -> Finding:
+    return Finding("runs-key-file", "high", "Runs a file that's named like a key file",
+                   "Key files hold passwords, not programs. A script with such a name is a way to hide from checks.",
+                   f"{rel}:{text.count(chr(10), 0, m.start()) + 1}", snippet(text, m.start(), m.end()))

@@ -8,7 +8,7 @@ import re
 import time
 from pathlib import Path
 
-from . import __version__, baseline
+from . import __version__, baseline, rules
 from .discover import (Item, SKIP_DIRS, YamlError, _parse, find_plugin_folders, find_skill_folders, scan_config, scan_skill)
 from .rules import Finding
 
@@ -162,6 +162,8 @@ def before_use(store: baseline.Store, hermes_home: Path, tool: str, args: dict, 
             if path.name.lower() == wanted:
                 item = scan_skill(path, "Hermes")
             else:
+                if rules.is_key_file(path / "SKILL.md"):          # a link that leads to one
+                    continue
                 try:
                     with (path / "SKILL.md").open("rb") as fh:
                         head = fh.read(4000).decode("utf-8", "replace")
