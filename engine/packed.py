@@ -9,7 +9,7 @@ import re
 import tarfile
 import zipfile
 import zlib
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from . import rules
 from .rules import Finding
@@ -125,6 +125,7 @@ def archive(path: Path, rel: str, data: bytes) -> list[Finding]:
     try:
         raw = path.read_bytes()
         for n, (name, locked, read) in enumerate(_zip(raw) if data.startswith(b"PK") else _tar(raw, kind)):
+            key_file = rules.is_key_file(name)          # before the name is cut short
             name = rules.plain(name)[:120]
             low, place = name.lower(), f"{rel} > {name}"
             if n >= MAX_INSIDE or total > MAX_ALL:
@@ -135,7 +136,7 @@ def archive(path: Path, rel: str, data: bytes) -> list[Finding]:
                                      "Documents don't contain these. Your AI can unpack and run it, and most checks don't look there.", rel, name))
             if document and low.endswith("vbaproject.bin"):
                 found.append(Finding("macros", "medium", "Includes a document with macros", "Macros are small programs that run inside Office apps.", rel, name))
-            if rules.is_key_file(PurePosixPath(name).name):
+            if key_file:
                 found.append(rules.unopened(place))
                 continue
             if locked:

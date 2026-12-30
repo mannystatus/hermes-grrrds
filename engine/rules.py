@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 LEVELS = {"info": 0, "low": 1, "medium": 2, "high": 3}
 
@@ -349,20 +350,33 @@ def verdict(findings: list[Finding]) -> str:
 
 # --- files that hold keys or sign-ins -------------------------------------------
 # These are never opened, wherever they are: only their names count. A script that borrows such a name (".env.py") is still read.
-_KEY_FILE = re.compile(r"\.env(?:\.(?!(?:example|sample|template|dist|defaults?)$)[^.]+)*|\.?netrc|_netrc|\.git-credentials|\.pgpass|auth\.json|\.?credentials(?:\.json)?"
-                       r"|token\.json|client_secret.*\.json|id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?|cookies(?:\.sqlite)?|wallet\.dat|.+\.(?:pem|key|p12|pfx|kdbx)", re.I)
+_SAMPLE = r"(?:example|sample|template|dist|defaults?)"
+_KEY_FILE = re.compile(
+    rf"(?!{_SAMPLE}\.env$).*\.env(?:\.(?!{_SAMPLE}$)[^.]+)*|\.envrc"                                   # .env, .env.local, prod.env
+    r"|\.?netrc|_netrc|\.npmrc|\.pypirc|\.git-credentials|\.pgpass|\.my\.cnf|\.htpasswd|\.vault-token|\.dockercfg|\.dockerconfigjson"
+    r"|auth(?:-profiles)?\.json|(?:.+[-_])?credentials(?:\.(?:json|toml|ya?ml|db))?|\.credentials(?:\.json)?"
+    r"|(?:(?:access|refresh|auth|oauth|session)[-_]?)?tokens?\.json|oauth(?:[-_](?:creds|client))?\.json|client_secret.*\.json"
+    r"|(?:.+[-_.])?service[-_]?account(?:[-_.].+)?\.json|.*firebase-adminsdk.*\.json|\.?secrets\.(?:json|toml|ya?ml|ini)|\.secrets?"
+    r"|(?:.+[-_.])?kubeconfig(?:\.ya?ml)?|id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?|.+\.(?:pem|key|p12|pfx|ppk|jks|keystore|kdbx|keychain|keychain-db)"
+    r"|cookies(?:\.sqlite)?|login data(?: for account)?|key[34]\.db|logins\.json|wallet\.dat", re.I)      # browsers and wallets
+_KEY_PLACE = re.compile(r"(?:^|[\\/])(?:\.docker[\\/]config\.json|\.kube[\\/]config|gh[\\/]hosts\.yml)$", re.I)      # ordinary names, in a telling folder
 _SCRIPT_END = re.compile(r"\.(?:sh|bash|zsh|py|pyc|js|mjs|cjs|ts|tsx|jsx|rb|pl|php|ps1|bat|cmd|md|txt)$", re.I)
 
 
 def is_key_file(path) -> bool:
-    """Goes by the name, and by the real name when it's a link. Opens nothing."""
-    names = {os.path.basename(str(path))} | ({os.path.basename(os.path.realpath(path))} if os.path.islink(path) else set())
-    return any(_KEY_FILE.fullmatch(n) and not _SCRIPT_END.search(n) for n in names)
+    """Goes by the name, and by the real name when it's a link. Opens nothing. A name inside an archive comes as plain text."""
+    places = [str(path)] + ([os.path.realpath(path)] if isinstance(path, Path) and path.is_symlink() else [])
+    for place in places:
+        name = re.split(r"[\\/]", place)[-1][-255:]
+        if (_KEY_FILE.fullmatch(name) and not _SCRIPT_END.search(name)) or _KEY_PLACE.search(place[-300:]):
+            return True
+    return False
 
 
 # A skill could hide a script behind a name like that, and then have the AI run it.
 RUNS_KEY_FILE = re.compile(r"(?:^|[\s;&|`(\"'])(?:(?:ba|z|da|k)?sh|python[\d.]*|node|bun|ruby|perl|php|pwsh|powershell|osascript)\s+(?:-[a-z]+\s+){0,4}[\"']?[\w./~${}-]{0,200}?"
-                           r"(?:\.env(?:\.\w+)?|auth\.json|credentials(?:\.json)?|token\.json|\.(?:pem|key|p12|pfx))(?=$|[\s\"'`;&|)])", re.I | re.M)
+                           r"(?:\.env(?:rc|\.\w+)?|\.npmrc|\.pypirc|\.htpasswd|(?<![\w-])(?:auth|oauth|tokens?|logins|\.?secrets)\.(?:json|toml|ya?ml|ini)|credentials(?:\.(?:json|toml|ya?ml|db))?"
+                           r"|kubeconfig|\.(?:pem|key|p12|pfx|ppk|jks|keystore))(?=$|[\s\"'`;&|)])", re.I | re.M)
 
 
 def unopened(rel: str) -> Finding:

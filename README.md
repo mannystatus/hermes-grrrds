@@ -37,7 +37,8 @@ So check a new plugin with `hermes grrrds scan` before you turn it on. The risky
 
 - **Network:** none. No telemetry, no accounts, no self-updating. The vulnerability, release and removed-extension lists are dated files inside the plugin.
 - **Reads:** your `skills` and `plugins` folders and `config.yaml`. For your profile's `.env`, it checks only who may open it.
-- **Never opens:** `.env` files, private keys or sign-in files such as `auth.json`, wherever they are. Inside a skill or plugin it goes by the file's name, marks the item Check, and says the file wasn't opened. It can't tell when such a file changes. Samples such as `.env.example` are read, and so are project settings such as `.npmrc`, because those can change where packages come from.
+- **Never opens:** files whose names say they hold keys or sign-ins, wherever they are: `.env` files (also `prod.env` and `.envrc`), private keys, `auth.json`, `.netrc`, `.npmrc`, `.pypirc`, files named for credentials, tokens, secrets, OAuth or service accounts, Docker, Kubernetes and GitHub sign-ins, and browsers' saved passwords. The full list is `_KEY_FILE` in `engine/rules.py`. An item that holds one is marked Check, and the report says the file wasn't opened. It can't tell when such a file changes.
+- **It goes by names.** Samples such as `.env.example` are read. A key saved in a file with an ordinary name, such as `notes.txt` or `config.json`, is read like the rest of that skill. `python tests/test_key_files.py` in this folder shows what's opened and what isn't.
 - **Also reads:** your system's version and update records, such as `/var/log/apt` on Ubuntu or `InstallHistory.plist` on a Mac, to see when it was last updated.
 - **Writes:** its own data folder, plus an export file only where you ask for one.
 - **Shell commands and background processes:** none. `dashboard` opens the page in your browser unless you add `--no-open`.
