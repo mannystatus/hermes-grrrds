@@ -1,5 +1,5 @@
 name: grrrds
-version: "0.8.2"
+version: "0.8.3"
 description: "Checks installed Hermes skills, plugins and connectors for warning signs, and scans new and changed ones by itself. Asks before an unapproved skill or connector is used, and stops some risky actions before they run. Local only: no network calls, no telemetry."
 author: "dotco.dev"
 license: "Apache-2.0"

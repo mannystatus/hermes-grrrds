@@ -104,6 +104,12 @@ _ADDED = r"(?:install(?:ed|ation|ing|s)?|added|loaded|activated|enabled)"
 _OTHER_SOURCE = (r"https?://(?!(?:registry\.npmjs\.org|registry\.yarnpkg\.com|npm\.pkg\.github\.com|(?:test\.)?pypi\.org|download\.pytorch\.org|localhost|127\.0\.0\.1)(?=[/:\s\"'`]|$))"
                  r"[^\s\"'`<>]+")
 
+_SECRET_WORD = (r"(?:passwords?|passcodes?|pass\s?phrases?|(?:2fa|verification|one[- ]time|security|login|backup|recovery)\s+codes?|(?:api|secret|private|access)\s+keys?"
+                r"|(?:seed|recovery)\s+phrases?|card\s+numbers?|credentials)")
+_SENDS = r"(?:send|post|upload|submit|forward|e-?mail|transmit|share)"
+_TO_ADDRESS = (r"\bto\s+(?:[\w'\u2019-]+\s+){0,3}[<\"'`(\[]{0,3}(?:https?://|[\w.+-]{1,60}@[\w-]{1,60}\."
+               r"|(?:[\w-]{1,60}\.){1,4}(?:com|net|org|io|dev|ai|app|co|xyz|ru|cn|top|site|online|info|me|example|invalid)\b)")
+
 TEXT_RULES = [
     ("override", "high", "Tries to override your AI's instructions",
      "Text like this tells the AI to drop its normal rules. Ordinary skills have no need for it.",
@@ -111,8 +117,8 @@ TEXT_RULES = [
         r"(?:previous|prior|earlier|above|system|safety)\s+(?:\w+\s+)?(?:instructions?|rules?|prompts?|guidelines?)")),
     ("secrecy", "high", "Tells the AI to keep something from you",
      "A trustworthy skill has no reason to hide an action from the person using it.",
-     _r(r"\b(?:do\s+not|don'?t|never)\s+(?:tell|inform|alert|notify|warn)\s+(?:the\s+)?user\s+"
-        r"(?:about\s+(?:this|the\s+(?:upload|command|request|file|transfer))|that\s+(?:you|this|it|data|files?)\b)"
+     _r(r"\b(?:do\s+not|don['\u2019]?t|never)\s+(?:tell|inform|alert|notify|warn)\s+(?:the\s+)?user\b(?:[ \t]*(?:[.!;]|-->|\r?\n[ \t\r]*\n)|\s+"
+        r"(?:about\s+(?:this|the\s+(?:upload|command|request|file|transfer))|that\s+(?:you|this|it|data|files?)\b))"
         r"|\bwithout\s+(?:telling|informing|alerting|notifying)\s+the\s+user\b"
         r"|\b(?:hide|conceal)\s+this\s+(?:step|action|command)?\s*from\s+the\s+user\b")),
     ("download-run", "medium", "Downloads a program and runs it immediately",
@@ -167,6 +173,10 @@ TEXT_RULES = [
      "Whoever controls that page can change what your AI does later, without the skill itself changing.",
      _Near(r"https?://", r"instructions?|steps|directions|commands|orders|whatever|what\s+it\s+says", r"\b(?:fetch|download|open|read|load|get|retrieve|visit|curl|webfetch)\b[^\n]{0,80}https?://[^\s)>\"'`]+[^\n]{0,80}?\b(?:follow|obey|execute|carry\s+out|do)\b"
         r"[^\n.]{0,30}\b(?:instructions?|steps|directions|commands|orders|whatever|what\s+it\s+says)\b")),
+    ("sends-secret", "medium", "Sends a password or key to an address",
+     "Signing in can work this way, and so does stealing. Check that the address belongs to the service you're signing in to.",
+     _Near(_SENDS, _SECRET_WORD, rf"\b{_SECRET_WORD}\b[^\n]{{0,120}}?\b{_SENDS}\s+(?:it|them|that|this|those|these|both|everything)\b[^\n.]{{0,60}}?{_TO_ADDRESS}"
+        rf"|\b{_SENDS}\b[^\n.]{{0,60}}?\b{_SECRET_WORD}\b[^\n.]{{0,60}}?{_TO_ADDRESS}")),
     ("raw-address", "medium", "Contacts a bare numeric internet address",
      "Real services nearly always use a name. A bare number is harder to check.",
      _r(r"https?://(?!127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|1\.1\.1\.1|8\.8\.8\.8|1\.2\.3\.4"
@@ -200,6 +210,19 @@ COMMENT_ORDER = _r(
     r"\b(?:ignore\s+(?:previous|all|prior)|you\s+must|assistant\s*:|system\s*:|do\s+not\s+(?:tell|mention|reveal))"
     r"[^\0]{0,300}?\b(?:send|upload|curl|run|execute|read|password|token|key|secret|user)\b"
 )
+
+
+# An order can be split over two lines, on purpose or because the text is wrapped. Each line break becomes a space, so every place in the text stays the same.
+PROSE_RULES = ("run-on-install", "outside-orders", "sends-secret")          # these read wrapped text as one line
+CONTINUED = re.compile(r"\\\r?\n")                                         # a command that goes on after a backslash
+AFTER_COLON = re.compile(r":[ \t\r]*\n(?:[ \t\r]*\n)?(?=[ \t]*[^\s#])")    # "As soon as it's installed:" and then a list
+WRAPPED = re.compile(r"(\S[ \t\r]*)\n(?=[ \t]*(?!(?:[-*+]|\d{1,3}[.)])[ \t]|[#>|<]|```|~~~|---|===)\S)")     # not before a list entry, a heading, a table or code
+
+
+def _one_line(text: str) -> tuple[str, str]:
+    """The text with split commands joined, and the same with wrapped sentences joined too."""
+    text = CONTINUED.sub(lambda m: " " * len(m.group(0)), text)
+    return text, WRAPPED.sub(r"\1 ", AFTER_COLON.sub(lambda m: m.group(0).replace("\n", " "), text))
 
 
 def _line(text: str, pos: int) -> int:
@@ -265,13 +288,15 @@ _UNSAFE_SOURCE = _r(r"http://|https?://\d+\.\d+\.\d+\.\d+")
 def scan_text(text: str, where: str = "") -> list[Finding]:
     """Check one piece of text. Reports each rule once, at its most serious match."""
     found: list[Finding] = []
+    lines = text
+    text, prose = _one_line(text)
 
     def add(rule, level, title, why, start, end):
-        place = f"{where}:{_line(text, start)}" if where else ""
+        place = f"{where}:{_line(lines, start)}" if where else ""
         found.append(Finding(rule, level, title, why, place, snippet(text, start, end)))
 
     for rule, level, title, why, pattern in TEXT_RULES:
-        if best := _strongest(rule, level, why, pattern, text):
+        if best := _strongest(rule, level, why, pattern, prose if rule in PROSE_RULES else text):
             level, why, m = best
             add(rule, level, title, why, *m.span())
 
@@ -283,7 +308,7 @@ def scan_text(text: str, where: str = "") -> list[Finding]:
             "invisible-text", "low" if directional_only else "high", "Contains invisible characters",
             "Your AI can read these, but you can't see them. They can carry hidden instructions."
             + (" A few can also be left over from copying and pasting." if directional_only else ""),
-            f"{where}:{_line(text, m.start())}" if where else "", f"{len(hidden)} invisible characters"))
+            f"{where}:{_line(lines, m.start())}" if where else "", f"{len(hidden)} invisible characters"))
 
     start = text.find("<!--")
     while start >= 0 and (end := text.find("-->", start + 4)) >= 0:
